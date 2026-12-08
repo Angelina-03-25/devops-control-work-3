@@ -1,0 +1,37 @@
+---
+- name: Verify server configuration and application
+  hosts: vm
+  become: true
+
+  tasks:
+    - name: Check Docker service
+      ansible.builtin.service_facts:
+
+    - name: Verify Docker is running
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services['docker.service'].state == 'running'
+        fail_msg: Docker service is not running.
+
+    - name: Check Nginx service
+      ansible.builtin.command: systemctl is-active nginx
+      changed_when: false
+      register: nginx_status
+
+    - name: Verify Nginx is active
+      ansible.builtin.assert:
+        that:
+          - nginx_status.stdout == 'active'
+
+    - name: Check application health
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ app_host_port }}/health"
+        method: GET
+        status_code: 200
+        return_content: true
+      register: app_health
+
+    - name: Verify application response
+      ansible.builtin.assert:
+        that:
+          - app_health.json.status == 'ok'

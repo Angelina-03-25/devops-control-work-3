@@ -1,0 +1,34 @@
+name: Deploy to DevOps VM
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-devops-vm
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, devops-vm]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Ansible
+        run: python3 -m pip install --user ansible
+
+      - name: Install Ansible collections
+        run: ansible-galaxy collection install -r ansible/requirements.yml
+
+      - name: Deploy application
+        run: |
+          ansible-playbook -i ansible/inventory/prod.ini ansible/site.yml -e "app_tag=${GITHUB_SHA}"
+
+      - name: Check application through Nginx
+        run: |
+          curl --fail --show-error --retry 5 --retry-delay 2 http://127.0.0.1/health
